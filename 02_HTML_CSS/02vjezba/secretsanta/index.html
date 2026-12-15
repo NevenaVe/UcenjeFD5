@@ -1,0 +1,975 @@
+
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secret Santa</title>
+  <link rel="stylesheet" href="stil.css">
+
+</head>
+
+<body>
+  <main class="container">
+    <header class="hero">
+      <div class="icon">🎅🎁</div>
+      <h1>Secret Santa</h1>
+      <p>Dodaj sudionike, izvuci parove i otkrij kome kupuješ poklon.</p>
+    </header>
+
+    <section class="grid">
+      <div class="card">
+        <h2>Sudionici</h2>
+        <p class="description">
+          Unesi imena svih osoba koje sudjeluju u Secret Santi.
+        </p>
+
+        <div class="input-row">
+          <input
+            id="nameInput"
+            type="text"
+            placeholder="Npr. Ana Horvat"
+            maxlength="60"
+          />
+          <button class="btn-primary" id="addBtn">Dodaj</button>
+        </div>
+
+        <ul class="participants" id="participantsList"></ul>
+
+        <div class="actions">
+          <button class="btn-red" id="drawBtn">🎲 Izvuci parove</button>
+          <button class="btn-light" id="clearBtn">Obriši sve</button>
+        </div>
+
+        <div class="status" id="status"></div>
+      </div>
+
+      <div class="card">
+        <h2>Pravila</h2>
+        <p class="description">
+          Jednostavna pravila za pošteno izvlačenje.
+        </p>
+
+        <ul class="rules">
+          <li>Svaki sudionik dobiva točno jednu osobu.</li>
+          <li>Nitko ne može izvući samoga sebe.</li>
+          <li>Rezultati ostaju spremljeni u ovom pregledniku.</li>
+          <li>Za novu rundu potrebno je ponovno izvući parove.</li>
+        </ul>
+
+        <div class="settings">
+          <div class="setting-box">
+            <strong>Broj sudionika</strong>
+            <span id="participantCount">0</span>
+          </div>
+
+          <div class="setting-box">
+            <strong>Status izvlačenja</strong>
+            <span id="drawStatus">Parovi još nisu izvučeni</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card full">
+        <h2>Rezultati</h2>
+        <p class="description">
+          Svaki sudionik može kliknuti gumb i otkriti kome kupuje poklon.
+        </p>
+
+        <div class="results" id="results">
+          <div class="empty">
+            Rezultati će se pojaviti nakon izvlačenja.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer">
+      Napravljeno za veselo blagdansko izvlačenje 🎄
+    </div>
+  </main>
+
+  <script>
+    const nameInput = document.getElementById("nameInput");
+    const addBtn = document.getElementById("addBtn");
+    const drawBtn = document.getElementById("drawBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const participantsList = document.getElementById("participantsList");
+    const results = document.getElementById("results");
+    const status = document.getElementById("status");
+    const participantCount = document.getElementById("participantCount");
+    const drawStatus = document.getElementById("drawStatus");
+
+    let participants = JSON.parse(
+      localStorage.getItem("secretSantaParticipants") || "[]"
+    );
+
+    let assignments = JSON.parse(
+      localStorage.getItem("secretSantaAssignments") || "null"
+    );
+
+    function saveData() {
+      localStorage.setItem(
+        "secretSantaParticipants",
+        JSON.stringify(participants)
+      );
+
+      localStorage.setItem(
+        "secretSantaAssignments",
+        JSON.stringify(assignments)
+      );
+    }
+
+    function showStatus(message, isError = false) {
+      status.textContent = message;
+      status.className = isError ? "status error" : "status";
+
+      setTimeout(() => {
+        status.textContent = "";
+      }, 3500);
+    }
+
+    function renderParticipants() {
+      participantsList.innerHTML = "";
+
+      participantCount.textContent = participants.length;
+
+      if (participants.length === 0) {
+        participantsList.innerHTML =
+          '<li class="empty">Još nema dodanih sudionika.</li>';
+        return;
+      }
+
+      participants.forEach((name, index) => {
+        const li = document.createElement("li");
+        li.className = "participant";
+
+        const span = document.createElement("span");
+        span.className = "participant-name";
+        span.textContent = name;
+
+        const removeButton = document.createElement("button");
+        removeButton.className = "remove-btn";
+        removeButton.textContent = "Ukloni";
+        removeButton.addEventListener("click", () => removeParticipant(index));
+
+        li.appendChild(span);
+        li.appendChild(removeButton);
+        participantsList.appendChild(li);
+      });
+    }
+
+    function renderResults() {
+      results.innerHTML = "";
+
+      if (!assignments) {
+        results.innerHTML =
+          '<div class="empty">Rezultati će se pojaviti nakon izvlačenja.</div>';
+        drawStatus.textContent = "Parovi još nisu izvučeni";
+        return;
+      }
+
+      drawStatus.textContent = "Parovi su uspješno izvučeni";
+
+      participants.forEach((person, index) => {
+        const card = document.createElement("div");
+        card.className = "result-card";
+
+        const title = document.createElement("h3");
+        title.textContent = person;
+
+        const secret = document.createElement("div");
+        secret.className = "secret";
+        secret.textContent = "🔒 Skriveno";
+
+        const revealButton = document.createElement("button");
+        revealButton.className = "btn-primary";
+        revealButton.textContent = "Otkrij osobu";
+
+        revealButton.addEventListener("click", () => {
+          secret.textContent = assignments[index];
+          secret.classList.add("revealed");
+          revealButton.textContent = "Otkriveno";
+          revealButton.disabled = true;
+        });
+
+        card.appendChild(title);
+        card.appendChild(secret);
+        card.appendChild(revealButton);
+        results.appendChild(card);
+      });
+    }
+
+    function addParticipant() {
+      const name = nameInput.value.trim();
+
+      if (!name) {
+        showStatus("Upiši ime sudionika.", true);
+        nameInput.focus();
+        return;
+      }
+
+      const alreadyExists = participants.some(
+        person => person.toLowerCase() === name.toLowerCase()
+      );
+
+      if (alreadyExists) {
+        showStatus("Taj sudionik već postoji.", true);
+        nameInput.focus();
+        return;
+      }
+
+      participants.push(name);
+      assignments = null;
+
+      saveData();
+      renderParticipants();
+      renderResults();
+
+      nameInput.value = "";
+      nameInput.focus();
+
+      showStatus("Sudionik je dodan.");
+    }
+
+    function removeParticipant(index) {
+      participants.splice(index, 1);
+      assignments = null;
+
+      saveData();
+      renderParticipants();
+      renderResults();
+
+      showStatus("Sudionik je uklonjen.");
+    }
+
+    function shuffle(array) {
+      const copy = [...array];
+
+      for (let i = copy.length - 1; i > 0; i--) {
+        const randomIndex = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[randomIndex]] = [copy[randomIndex], copy[i]];
+      }
+
+      return copy;
+    }
+
+    function createAssignments() {
+      if (participants.length < 2) {
+        showStatus("Potrebna su najmanje 2 sudionika.", true);
+        return;
+      }
+
+      let receivers;
+      let attempts = 0;
+
+      do {
+        receivers = shuffle(participants);
+        attempts++;
+      } while (
+        receivers.some((receiver, index) => receiver === participants[index]) &&
+        attempts < 1000
+      );
+
+      if (attempts >= 1000) {
+        showStatus("Nije moguće napraviti valjano izvlačenje.", true);
+        return;
+      }
+
+      assignments = receivers;
+
+      saveData();
+      renderResults();
+
+      showStatus("Parovi su uspješno izvučeni!");
+    }
+
+    function clearAll() {
+      if (participants.length === 0 && !assignments) {
+        showStatus("Nema podataka za brisanje.", true);
+        return;
+      }
+
+      const confirmed = confirm(
+        "Želiš li obrisati sve sudionike i rezultate?"
+      );
+
+      if (!confirmed) return;
+
+      participants = [];
+      assignments = null;
+
+      localStorage.removeItem("secretSantaParticipants");
+      localStorage.removeItem("secretSantaAssignments");
+
+      renderParticipants();
+      renderResults();
+
+      showStatus("Svi podaci su obrisani.");
+    }
+
+    addBtn.addEventListener("click", addParticipant);
+    drawBtn.addEventListener("click", createAssignments);
+    clearBtn.addEventListener("click", clearAll);
+
+    nameInput.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        addParticipant();
+      }
+    });
+
+    renderParticipants();
+    renderResults();
+  </script>
+</body>
+</html>
+Napomena: rezultati se spremaju u localStorage, pa ostaju dostupni samo u tom istom pregledniku i na tom uređaju.Spremi ovo kao secret-santa.html i otvori u pregledniku. Sve je u jednoj datoteci: HTML, CSS i JavaScript. Stranica omogućuje unos sudionika, nasumično izvlačenje bez izvlačenja samoga sebe, spremanje podataka u pregledniku i pojedinačno otkrivanje rezultata.
+
+Html
+
+Copy
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secret Santa</title>
+
+  <
+
+
+
+
+References
+Spremi ovo kao secret-santa.html i otvori u pregledniku. Sve je u jednoj datoteci: HTML, CSS i JavaScript. Stranica omogućuje unos sudionika, nasumično izvlačenje bez izvlačenja samoga sebe, spremanje podataka u pregledniku i pojedinačno otkrivanje rezultata. Html Copy <!DOCTYPE html> <html lang="hr"> <head> <meta charset="UTF-8" /> <meta name="viewport" content="width=device-width, initial-scale=1.0" /> <title>Secret Santa</title> <style> :root { --red: #c62828; --dark-red: #8e1b1b; --green: #176b3a; --light-green: #e9f7ef; --cream: #fffaf0; --gold: #f4b942; --text: #252525; --muted: #6d6d6d; --white: #ffffff; --danger: #b42318; --shadow: 0 15px 40px rgba(0, 0, 0, 0.12); } * { box-sizing: border-box; } body { margin: 0; min-height: 100vh; font-family: Arial, Helvetica, sans-serif; color: var(--text); background: radial-gradient(circle at top left, rgba(255,255,255,.8), transparent 30%), linear-gradient(135deg, #b71c1c, #176b3a); padding: 24px; } .container { width: min(100%, 1050px); margin: 0 auto; } .hero { text-align: center; color: white; margin: 20px 0 28px; } .hero .icon { font-size: 58px; margin-bottom: 8px; } .hero h1 { margin: 0; font-size: clamp(2rem, 5vw, 4rem); letter-spacing: -1px; } .hero p { margin: 10px 0 0; font-size: 1.05rem; opacity: .92; } .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; } .card { background: rgba(255, 255, 255, .96); border-radius: 22px; padding: 26px; box-shadow: var(--shadow); } .card.full { grid-column: 1 / -1; } h2 { margin: 0 0 8px; color: var(--dark-red); font-size: 1.45rem; } .description { color: var(--muted); margin: 0 0 20px; line-height: 1.5; } label { display: block; font-weight: bold; margin-bottom: 8px; } input { width: 100%; border: 2px solid #e4e4e4; border-radius: 12px; padding: 13px 14px; font-size: 1rem; outline: none; transition: .2s; } input:focus { border-color: var(--green); box-shadow: 0 0 0 4px rgba(23, 107, 58, .12); } .input-row { display: flex; gap: 10px; } button { border: 0; border-radius: 12px; padding: 13px 17px; font-size: .98rem; font-weight: bold; cursor: pointer; transition: transform .15s, opacity .15s, background .15s; } button:hover { transform: translateY(-1px); } button:active { transform: translateY(0); } button:disabled { cursor: not-allowed; opacity: .5; transform: none; } .btn-primary { background: var(--green); color: white; } .btn-primary:hover { background: #10552d; } .btn-red { background: var(--red); color: white; } .btn-red:hover { background: var(--dark-red); } .btn-light { background: #f1f1f1; color: var(--text); } .btn-danger { background: #fde8e7; color: var(--danger); } .participants { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 9px; } .participant { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--light-green); border: 1px solid #ccebd8; border-radius: 12px; padding: 11px 13px; } .participant-name { font-weight: bold; overflow-wrap: anywhere; } .remove-btn { padding: 7px 10px; font-size: .85rem; background: transparent; color: var(--danger); } .empty { color: var(--muted); text-align: center; padding: 20px 0 5px; } .settings { display: grid; gap: 15px; } .setting-box { background: var(--cream); border: 1px solid #f1dfb4; border-radius: 14px; padding: 15px; } .setting-box strong { display: block; margin-bottom: 5px; } .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; } .status { min-height: 24px; margin-top: 14px; font-weight: bold; color: var(--green); } .status.error { color: var(--danger); } .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; margin-top: 20px; } .result-card { border: 2px solid #e8e8e8; border-radius: 16px; padding: 18px; background: #fff; text-align: center; } .result-card h3 { margin: 0 0 12px; color: var(--dark-red); } .secret { min-height: 48px; display: flex; align-items: center; justify-content: center; background: #f7f7f7; border-radius: 10px; padding: 10px; color: var(--muted); font-weight: bold; } .secret.revealed { background: #fff4d6; color: #8a5a00; font-size: 1.15rem; } .result-card button { width: 100%; margin-top: 12px; } .rules { margin: 0; padding-left: 20px; color: #555; line-height: 1.7; } .footer { text-align: center; color: white; opacity: .85; margin: 22px 0 4px; font-size: .9rem; } @media (max-width: 760px) { body { padding: 14px; } .grid { grid-template-columns: 1fr; } .card.full { grid-column: auto; } .input-row { flex-direction: column; } .input-row button { width: 100%; } .card { padding: 20px; } } </style> </head> <body> <main class="container"> <header class="hero"> <div class="icon">🎅🎁</div> <h1>Secret Santa</h1> <p>Dodaj sudionike, izvuci parove i otkrij kome kupuješ poklon.</p> </header> <section class="grid"> <div class="card"> <h2>Sudionici</h2> <p class="description"> Unesi imena svih osoba koje sudjeluju u Secret Santi. </p> <div class="input-row"> <input id="nameInput" type="text" placeholder="Npr. Ana Horvat" maxlength="60" /> <button class="btn-primary" id="addBtn">Dodaj</button> </div> <ul class="participants" id="participantsList"></ul> <div class="actions"> <button class="btn-red" id="drawBtn">🎲 Izvuci parove</button> <button class="btn-light" id="clearBtn">Obriši sve</button> </div> <div class="status" id="status"></div> </div> <div class="card"> <h2>Pravila</h2> <p class="description"> Jednostavna pravila za pošteno izvlačenje. </p> <ul class="rules"> <li>Svaki sudionik dobiva točno jednu osobu.</li> <li>Nitko ne može izvući samoga sebe.</li> <li>Rezultati ostaju spremljeni u ovom pregledniku.</li> <li>Za novu rundu potrebno je ponovno izvući parove.</li> </ul> <div class="settings"> <div class="setting-box"> <strong>Broj sudionika</strong> <span id="participantCount">0</span> </div> <div class="setting-box"> <strong>Status izvlačenja</strong> <span id="drawStatus">Parovi još nisu izvučeni</span> </div> </div> </div> <div class="card full"> <h2>Rezultati</h2> <p class="description"> Svaki sudionik može kliknuti gumb i otkriti kome kupuje poklon. </p> <div class="results" id="results"> <div class="empty"> Rezultati će se pojaviti nakon izvlačenja. </div> </div> </div> </section> <div class="footer"> Napravljeno za veselo blagdansko izvlačenje 🎄 </div> </main> <script> const nameInput = document.getElementById("nameInput"); const addBtn = document.getElementById("addBtn"); const drawBtn = document.getElementById("drawBtn"); const clearBtn = document.getElementById("clearBtn"); const participantsList = document.getElementById("participantsList"); const results = document.getElementById("results"); const status = document.getElementById("status"); const participantCount = document.getElementById("participantCount"); const drawStatus = document.getElementById("drawStatus"); let participants = JSON.parse( localStorage.getItem("secretSantaParticipants") || "[]" ); let assignments = JSON.parse( localStorage.getItem("secretSantaAssignments") || "null" ); function saveData() { localStorage.setItem( "secretSantaParticipants", JSON.stringify(participants) ); localStorage.setItem( "secretSantaAssignments", JSON.stringify(assignments) ); } function showStatus(message, isError = false) { status.textContent = message; status.className = isError ? "status error" : "status"; setTimeout(() => { status.textContent = ""; }, 3500); } function renderParticipants() { participantsList.innerHTML = ""; participantCount.textContent = participants.length; if (participants.length === 0) { participantsList.innerHTML = '<li class="empty">Još nema dodanih sudionika.</li>'; return; } participants.forEach((name, index) => { const li = document.createElement("li"); li.className = "participant"; const span = document.createElement("span"); span.className = "participant-name"; span.textContent = name; const removeButton = document.createElement("button"); removeButton.className = "remove-btn"; removeButton.textContent = "Ukloni"; removeButton.addEventListener("click", () => removeParticipant(index)); li.appendChild(span); li.appendChild(removeButton); participantsList.appendChild(li); }); } function renderResults() { results.innerHTML = ""; if (!assignments) { results.innerHTML = '<div class="empty">Rezultati će se pojaviti nakon izvlačenja.</div>'; drawStatus.textContent = "Parovi još nisu izvučeni"; return; } drawStatus.textContent = "Parovi su uspješno izvučeni"; participants.forEach((person, index) => { const card = document.createElement("div"); card.className = "result-card"; const title = document.createElement("h3"); title.textContent = person; const secret = document.createElement("div"); secret.className = "secret"; secret.textContent = "🔒 Skriveno"; const revealButton = document.createElement("button"); revealButton.className = "btn-primary"; revealButton.textContent = "Otkrij osobu"; revealButton.addEventListener("click", () => { secret.textContent = assignments[index]; secret.classList.add("revealed"); revealButton.textContent = "Otkriveno"; revealButton.disabled = true; }); card.appendChild(title); card.appendChild(secret); card.appendChild(revealButton); results.appendChild(card); }); } function addParticipant() { const name = nameInput.value.trim(); if (!name) { showStatus("Upiši ime sudionika.", true); nameInput.focus(); return; } const alreadyExists = participants.some( person => person.toLowerCase() === name.toLowerCase() ); if (alreadyExists) { showStatus("Taj sudionik već postoji.", true); nameInput.focus(); return; } participants.push(name); assignments = null; saveData(); renderParticipants(); renderResults(); nameInput.value = ""; nameInput.focus(); showStatus("Sudionik je dodan."); } function removeParticipant(index) { participants.splice(index, 1); assignments = null; saveData(); renderParticipants(); renderResults(); showStatus("Sudionik je uklonjen."); } function shuffle(array) { const copy = [...array]; for (let i = copy.length - 1; i > 0; i--) { const randomIndex = Math.floor(Math.random() * (i + 1)); [copy[i], copy[randomIndex]] = [copy[randomIndex], copy[i]]; } return copy; } function createAssignments() { if (participants.length < 2) { showStatus("Potrebna su najmanje 2 sudionika.", true); return; } let receivers; let attempts = 0; do { receivers = shuffle(participants); attempts++; } while ( receivers.some((receiver, index) => receiver === participants[index]) && attempts < 1000 ); if (attempts >= 1000) { showStatus("Nije moguće napraviti valjano izvlačenje.", true); return; } assignments = receivers; saveData(); renderResults(); showStatus("Parovi su uspješno izvučeni!"); } function clearAll() { if (participants.length === 0 && !assignments) { showStatus("Nema podataka za brisanje.", true); return; } const confirmed = confirm( "Želiš li obrisati sve sudionike i rezultate?" ); if (!confirmed) return; participants = []; assignments = null; localStorage.removeItem("secretSantaParticipants"); localStorage.removeItem("secretSantaAssignments"); renderParticipants(); renderResults(); showStatus("Svi podaci su obrisani."); } addBtn.addEventListener("click", addParticipant); drawBtn.addEventListener("click", createAssignments); clearBtn.addEventListener("click", clearAll); nameInput.addEventListener("keydown", event => { if (event.key === "Enter") { addParticipant(); } }); renderParticipants(); renderResults(); </script> </body> </html> Napomena: rezultati se spremaju u localStorage, pa ostaju dostupni samo u tom istom pregledniku i na tom uređaju.Spremi ovo kao secret-santa.html i otvori u pregledniku. Sve je u jednoj datoteci: HTML, CSS i JavaScript. Stranica omogućuje unos sudionika, nasumično izvlačenje bez izvlačenja samoga sebe, spremanje podataka u pregledniku i pojedinačno otkrivanje rezultata. Html Copy <!DOCTYPE html> <html lang="hr"> <head> <meta charset="UTF-8" /> <meta name="viewport" content="width=device-width, initial-scale=1.0" /> <title>Secret Santa</title> <
+napravi mi secret santa stranicu html, cssm js sve u jednoj datoteci
+Spremi ovaj kod kao secret-santa.html i otvori ga u pregledniku. HTML, CSS i JavaScript nalaze se u istoj datoteci.
+
+Html
+
+Copy
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secret Santa</title>
+
+  <style>
+    :root {
+      --red: #c62828;
+      --dark-red: #8e1b1b;
+      --green: #176b3a;
+      --light-green: #eaf7ef;
+      --cream: #fffaf0;
+      --text: #222;
+      --muted: #6b7280;
+      --white: #fff;
+      --danger: #b42318;
+      --shadow: 0 15px 40px rgba(0, 0, 0, 0.15);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 24px;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(255,255,255,.8), transparent 30%),
+        linear-gradient(135deg, #b71c1c, #176b3a);
+    }
+
+    .container {
+      width: min(100%, 1050px);
+      margin: auto;
+    }
+
+    .hero {
+      color: white;
+      text-align: center;
+      margin: 20px 0 28px;
+    }
+
+    .hero-icon {
+      font-size: 58px;
+    }
+
+    h1 {
+      margin: 8px 0;
+      font-size: clamp(2.2rem, 6vw, 4rem);
+    }
+
+    .hero p {
+      margin: 0;
+      opacity: .9;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+    }
+
+    .card {
+      padding: 26px;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, .97);
+      box-shadow: var(--shadow);
+    }
+
+    .full {
+      grid-column: 1 / -1;
+    }
+
+    h2 {
+      margin: 0 0 8px;
+      color: var(--dark-red);
+    }
+
+    .description {
+      margin: 0 0 20px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    input {
+      width: 100%;
+      padding: 13px 14px;
+      border: 2px solid #e5e7eb;
+      border-radius: 12px;
+      font-size: 1rem;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--green);
+      box-shadow: 0 0 0 4px rgba(23, 107, 58, .12);
+    }
+
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 13px 17px;
+      font-size: .95rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: .2s;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    button:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-primary {
+      color: white;
+      background: var(--green);
+    }
+
+    .btn-primary:hover {
+      background: #10552d;
+    }
+
+    .btn-red {
+      color: white;
+      background: var(--red);
+    }
+
+    .btn-red:hover {
+      background: var(--dark-red);
+    }
+
+    .btn-light {
+      background: #eeeeee;
+      color: var(--text);
+    }
+
+    .participants {
+      display: grid;
+      gap: 9px;
+      padding: 0;
+      margin: 18px 0 0;
+      list-style: none;
+    }
+
+    .participant {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 13px;
+      border: 1px solid #ccebd8;
+      border-radius: 12px;
+      background: var(--light-green);
+    }
+
+    .participant-name {
+      font-weight: bold;
+      overflow-wrap: anywhere;
+    }
+
+    .remove-btn {
+      padding: 7px 10px;
+      color: var(--danger);
+      background: transparent;
+    }
+
+    .empty {
+      padding: 20px 0 5px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .status {
+      min-height: 24px;
+      margin-top: 14px;
+      color: var(--green);
+      font-weight: bold;
+    }
+
+    .status.error {
+      color: var(--danger);
+    }
+
+    .rules {
+      margin: 0;
+      padding-left: 20px;
+      color: #555;
+      line-height: 1.8;
+    }
+
+    .settings {
+      display: grid;
+      gap: 12px;
+      margin-top: 22px;
+    }
+
+    .setting {
+      padding: 15px;
+      border: 1px solid #f1dfb4;
+      border-radius: 14px;
+      background: var(--cream);
+    }
+
+    .setting strong {
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    .results {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 15px;
+      margin-top: 20px;
+    }
+
+    .result-card {
+      padding: 18px;
+      border: 2px solid #e8e8e8;
+      border-radius: 16px;
+      text-align: center;
+      background: white;
+    }
+
+    .result-card h3 {
+      margin: 0 0 12px;
+      color: var(--dark-red);
+      overflow-wrap: anywhere;
+    }
+
+    .secret {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding: 10px;
+      border-radius: 10px;
+      color: var(--muted);
+      font-weight: bold;
+      background: #f5f5f5;
+    }
+
+    .secret.revealed {
+      color: #8a5a00;
+      font-size: 1.1rem;
+      background: #fff4d6;
+    }
+
+    .result-card button {
+      width: 100%;
+      margin-top: 12px;
+    }
+
+    .footer {
+      margin: 22px 0 4px;
+      color: white;
+      text-align: center;
+      opacity: .85;
+      font-size: .9rem;
+    }
+
+    @media (max-width: 760px) {
+      body {
+        padding: 14px;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .full {
+        grid-column: auto;
+      }
+
+      .input-row {
+        flex-direction: column;
+      }
+
+      .input-row button {
+        width: 100%;
+      }
+
+      .card {
+        padding: 20px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="container">
+    <header class="hero">
+      <div class="hero-icon">🎅🎁</div>
+      <h1>Secret Santa</h1>
+      <p>Dodaj sudionike, izvuci parove i otkrij kome kupuješ poklon.</p>
+    </header>
+
+    <section class="grid">
+      <div class="card">
+        <h2>Sudionici</h2>
+        <p class="description">
+          Unesi imena svih osoba koje sudjeluju.
+        </p>
+
+        <div class="input-row">
+          <input
+            id="nameInput"
+            type="text"
+            maxlength="60"
+            placeholder="Npr. Ana Horvat"
+          />
+          <button class="btn-primary" id="addBtn">Dodaj</button>
+        </div>
+
+        <ul class="participants" id="participantsList"></ul>
+
+        <div class="actions">
+          <button class="btn-red" id="drawBtn">🎲 Izvuci parove</button>
+          <button class="btn-light" id="clearBtn">Obriši sve</button>
+        </div>
+
+        <div class="status" id="status"></div>
+      </div>
+
+      <div class="card">
+        <h2>Pravila</h2>
+        <p class="description">
+          Izvlačenje je automatsko i nitko ne može dobiti samoga sebe.
+        </p>
+
+        <ul class="rules">
+          <li>Potrebna su najmanje 2 sudionika.</li>
+          <li>Svaka osoba dobiva točno jednu osobu.</li>
+          <li>Nitko ne izvlači samoga sebe.</li>
+          <li>Podaci se spremaju u preglednik.</li>
+        </ul>
+
+        <div class="settings">
+          <div class="setting">
+            <strong>Broj sudionika</strong>
+            <span id="participantCount">0</span>
+          </div>
+
+          <div class="setting">
+            <strong>Status izvlačenja</strong>
+            <span id="drawStatus">Parovi još nisu izvučeni</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card full">
+        <h2>Rezultati</h2>
+        <p class="description">
+          Svaki sudionik može kliknuti gumb i otkriti kome kupuje poklon.
+        </p>
+
+        <div class="results" id="results">
+          <div class="empty">
+            Rezultati će se pojaviti nakon izvlačenja.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer">
+      Sretno izvlačenje i ugodni blagdani 🎄
+    </div>
+  </main>
+
+  <script>
+    const nameInput = document.getElementById("nameInput");
+    const addBtn = document.getElementById("addBtn");
+    const drawBtn = document.getElementById("drawBtn");
+    const clearBtn = document.getElementById("clearBtn");
+
+    const participantsList = document.getElementById("participantsList");
+    const results = document.getElementById("results");
+    const status = document.getElementById("status");
+    const participantCount = document.getElementById("participantCount");
+    const drawStatus = document.getElementById("drawStatus");
+
+    let participants = JSON.parse(
+      localStorage.getItem("secretSantaParticipants") || "[]"
+    );
+
+    let assignments = JSON.parse(
+      localStorage.getItem("secretSantaAssignments") || "null"
+    );
+
+    function saveData() {
+      localStorage.setItem(
+        "secretSantaParticipants",
+        JSON.stringify(participants)
+      );
+
+      localStorage.setItem(
+        "secretSantaAssignments",
+        JSON.stringify(assignments)
+      );
+    }
+
+    function showStatus(message, error = false) {
+      status.textContent = message;
+      status.className = error ? "status error" : "status";
+
+      setTimeout(() => {
+        status.textContent = "";
+      }, 3500);
+    }
+
+    function renderParticipants() {
+      participantsList.innerHTML = "";
+      participantCount.textContent = participants.length;
+
+      if (participants.length === 0) {
+        participantsList.innerHTML =
+          '<li class="empty">Još nema dodanih sudionika.</li>';
+        return;
+      }
+
+      participants.forEach((name, index) => {
+        const li = document.createElement("li");
+        li.className = "participant";
+
+        const nameSpan = document.createElement("span");
+        nameSpan.className = "participant-name";
+        nameSpan.textContent = name;
+
+        const removeButton = document.createElement("button");
+        removeButton.className = "remove-btn";
+        removeButton.textContent = "Ukloni";
+
+        removeButton.addEventListener("click", () => {
+          participants.splice(index, 1);
+          assignments = null;
+
+          saveData();
+          renderParticipants();
+          renderResults();
+
+          showStatus("Sudionik je uklonjen.");
+        });
+
+        li.appendChild(nameSpan);
+        li.appendChild(removeButton);
+        participantsList.appendChild(li);
+      });
+    }
+
+    function renderResults() {
+      results.innerHTML = "";
+
+      if (!assignments) {
+        results.innerHTML =
+          '<div class="empty">Rezultati će se pojaviti nakon izvlačenja.</div>';
+
+        drawStatus.textContent = "Parovi još nisu izvučeni";
+        return;
+      }
+
+      drawStatus.textContent = "Parovi su uspješno izvučeni";
+
+      participants.forEach((person, index) => {
+        const card = document.createElement("div");
+        card.className = "result-card";
+
+        const title = document.createElement("h3");
+        title.textContent = person;
+
+        const secret = document.createElement("div");
+        secret.className = "secret";
+        secret.textContent = "🔒 Skriveno";
+
+        const revealButton = document.createElement("button");
+        revealButton.className = "btn-primary";
+        revealButton.textContent = "Otkrij osobu";
+
+        revealButton.addEventListener("click", () => {
+          secret.textContent = assignments[index];
+          secret.classList.add("revealed");
+          revealButton.textContent = "Otkriveno";
+          revealButton.disabled = true;
+        });
+
+        card.appendChild(title);
+        card.appendChild(secret);
+        card.appendChild(revealButton);
+
+        results.appendChild(card);
+      });
+    }
+
+    function addParticipant() {
+      const name = nameInput.value.trim();
+
+      if (!name) {
+        showStatus("Upiši ime sudionika.", true);
+        nameInput.focus();
+        return;
+      }
+
+      const exists = participants.some(
+        person => person.toLowerCase() === name.toLowerCase()
+      );
+
+      if (exists) {
+        showStatus("Taj sudionik već postoji.", true);
+        nameInput.focus();
+        return;
+      }
+
+      participants.push(name);
+      assignments = null;
+
+      saveData();
+      renderParticipants();
+      renderResults();
+
+      nameInput.value = "";
+      nameInput.focus();
+
+      showStatus("Sudionik je dodan.");
+    }
+
+    function shuffle(array) {
+      const copy = [...array];
+
+      for (let i = copy.length - 1; i > 0; i--) {
+        const randomIndex = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[randomIndex]] = [copy[randomIndex], copy[i]];
+      }
+
+      return copy;
+    }
+
+    function drawPairs() {
+      if (participants.length < 2) {
+        showStatus("Potrebna su najmanje 2 sudionika.", true);
+        return;
+      }
+
+      let receivers;
+      let attempts = 0;
+
+      do {
+        receivers = shuffle(participants);
+        attempts++;
+      } while (
+        receivers.some((receiver, index) => receiver === participants[index]) &&
+        attempts < 1000
+      );
+
+      if (attempts >= 1000) {
+        showStatus("Izvlačenje nije uspjelo. Pokušaj ponovno.", true);
+        return;
+      }
+
+      assignments = receivers;
+
+      saveData();
+      renderResults();
+
+      showStatus("Parovi su uspješno izvučeni!");
+    }
+
+    function clearAll() {
+      if (participants.length === 0 && !assignments) {
+        showStatus("Nema podataka za brisanje.", true);
+        return;
+      }
+
+      const confirmed = confirm(
+        "Želiš li obrisati sve sudionike i rezultate?"
+      );
+
+      if (!confirmed) return;
+
+      participants = [];
+      assignments = null;
+
+      localStorage.removeItem("secretSantaParticipants");
+      localStorage.removeItem("secretSantaAssignments");
+
+      renderParticipants();
+      renderResults();
+
+      showStatus("Svi podaci su obrisani.");
+    }
+
+    addBtn.addEventListener("click", addParticipant);
+    drawBtn.addEventListener("click", drawPairs);
+    clearBtn.addEventListener("click", clearAll);
+
+    nameInput.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        addParticipant();
+      }
+    });
+
+    renderParticipants();
+    renderResults();
+  </script>
+</body>
+</html>
