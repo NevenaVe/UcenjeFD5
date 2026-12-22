@@ -1,0 +1,144 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background-color: #0b3025;
+    color: white;
+}
+
+/* CSS GRID – glavna struktura */
+
+body {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+    min-height: 100vh;
+}
+
+header {
+    background-color: #8b1e2d;
+    padding: 25px;
+    text-align: center;
+}
+
+header h1 {
+    color: #ffd700;
+    margin-bottom: 15px;
+}
+
+nav {
+    display: flex;
+    justify-content: center;
+    gap: 30px;
+}
+
+nav a {
+    color: white;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+main {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 30px;
+    padding: 30px;
+}
+
+.hero {
+    min-height: 350px;
+    background: linear-gradient(rgba(0, 0, 0, 0.4),
+            rgba(0, 0, 0, 0.5)), url("https://images.unsplash.com/photo-1512389142860-9c449e58a543");
+    background-size: cover;
+    background-position: center;
+
+    display: grid;
+    place-content: center;
+    text-align: center;
+    gap: 20px;
+    border-radius: 15px;
+}
+
+.hero h2 {
+    font-size: 45px;
+    color: #ffd700;
+}
+
+.hero p {
+    font-size: 20px;
+}
+
+button {
+    padding: 12px 25px;
+    background-color: #b51f32;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    justify-self: center;
+}
+
+/* Kartice pomoću CSS Grid-a */
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+}
+
+.cards article {
+    background-color: #174b38;
+    padding: 30px;
+    border: 1px solid #d4af37;
+    border-radius: 12px;
+    text-align: center;
+
+    display: grid;
+    place-content: center;
+    gap: 15px;
+}
+
+.cards h3 {
+    color: #ffd700;
+}
+
+.greeting {
+    background-color: #8b1e2d;
+    padding: 40px;
+    text-align: center;
+    border-radius: 15px;
+    display: grid;
+    place-content: center;
+    gap: 15px;
+}
+
+.greeting h2 {
+    color: #ffd700;
+}
+
+footer {
+    background-color: #061e17;
+    text-align: center;
+    padding: 20px;
+}
+
+/* Prilagodba za mobitele */
+
+@media (max-width: 700px) {
+    .cards {
+        grid-template-columns: 1fr;
+    }
+
+    nav {
+        flex-wrap: wrap;
+        gap: 15px;
+    }
+
+    .hero h2 {
+        font-size: 30px;
+    }
+}
