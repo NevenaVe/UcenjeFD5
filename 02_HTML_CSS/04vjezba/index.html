@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!--
+    
+    Najstariji način: float
+
+    -->
+
+    <h1>
+        Ručni float
+    </h1>
+
+    <div class="desno">
+        Ovaj tekst je lijevo
+    </div>
+
+    <div>
+        Ovaj tekst je desno od lijevog teksta
+    </div>
+
+    <div class="clear"></div>
+
+    <div>
+        Ovaj tekst je ispod gornja dva teksta
+    </div>
+    <hr>
+
+    <!--
+jednodimenzijalno pozicioniranje
+-->
+<h1>
+    Ručni flex
+</h1>
+
+    <ul id="izbornik">
+        <li>
+            <a href="">
+                Početna
+            </a>
+        </li>
+        <li>
+            <a href="">
+                O nama
+            </a>
+
+        </li>
+        <li>
+            <a href="">
+                Kontakt
+            </a>
+
+        </li>
+    </ul>
+
+    <hr>
+    <!--
+    AI PRIMJER ZA FLOAT-->
+    <h1>
+        AI float
+    </h1>
+
+    <div class="kutija">
+
+        <div class="lijeva-kutija">
+            Float element
+        </div>
+
+        <p>
+            Ovo je tekst koji se prikazuje pored elementa
+            zato što je korišteno CSS svojstvo
+            <strong>float: left;</strong>.
+        </p>
+
+        <p class="kraj">
+            Ovaj tekst počinje ispod elementa jer koristi
+            <strong>clear: both;</strong>.
+        </p>
+
+    </div>
+
+    <hr>
+    <!--AI primjer za flex-->
+    <h1>
+        AI flex
+    </h1>
+
+    <div class="glavni-red">
+        <div class="element">Prvi element</div>
+        <div class="element">Drugi element</div>
+        <div class="element">Treći element</div>
+    </div>
+
+</body>
+
+</html>
